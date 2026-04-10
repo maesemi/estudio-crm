@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CRM - Semiconductor Spain</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .sidebar-link { @apply flex items-center gap-3 px-4 py-2.5 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition-all text-sm font-medium; }
+    .sidebar-link.active { @apply bg-indigo-600 text-white; }
+    .badge { @apply inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium; }
+    .btn-primary { @apply bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2; }
+    .btn-secondary { @apply bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium transition-colors; }
+    .btn-danger { @apply bg-red-50 hover:bg-red-100 text-red-600 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors; }
+    .btn-edit { @apply bg-indigo-50 hover:bg-indigo-100 text-indigo-600 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors; }
+    .input { @apply w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent; }
+    .label { @apply block text-sm font-medium text-slate-700 mb-1; }
+    .card { @apply bg-white rounded-xl border border-slate-200 shadow-sm; }
+    .modal-overlay { @apply fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4; }
+    .modal { @apply bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-screen overflow-y-auto; }
+    .vertical-aesemi { background-color: #eff6ff; color: #1d4ed8; }
+    .vertical-micronanospain { background-color: #f0fdf4; color: #15803d; }
+    .vertical-semiconecta { background-color: #fdf4ff; color: #7e22ce; }
+    .scrollbar-thin::-webkit-scrollbar { width: 4px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #475569; border-radius: 2px; }
+  </style>
+</head>
+<body class="bg-slate-50 font-sans">
+
+  <!-- Layout -->
+  <div class="flex h-screen overflow-hidden">
+
+    <!-- Sidebar -->
+    <aside class="w-64 bg-slate-800 flex flex-col flex-shrink-0">
+      <!-- Logo -->
+      <div class="px-6 py-5 border-b border-slate-700">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 bg-indigo-500 rounded-lg flex items-center justify-center">
+            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path>
+            </svg>
+          </div>
+          <div>
+            <div class="text-white font-bold text-sm">Semiconductor CRM</div>
+            <div class="text-slate-400 text-xs">Panel de gesti&oacute;n</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nav -->
+      <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto scrollbar-thin">
+        <div class="text-slate-500 text-xs font-semibold uppercase tracking-wider px-4 mb-2">General</div>
+        <a href="#/" class="sidebar-link" data-route="/">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+          Dashboard
+        </a>
+        <a href="#/personas" class="sidebar-link" data-route="/personas">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+          Personas
+        </a>
+        <a href="#/entidades" class="sidebar-link" data-route="/entidades">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+          Entidades
+        </a>
+
+        <div class="text-slate-500 text-xs font-semibold uppercase tracking-wider px-4 mb-2 mt-4">Verticales</div>
+        <a href="#/aesemi" class="sidebar-link" data-route="/aesemi">
+          <span class="w-2 h-2 rounded-full bg-blue-400 flex-shrink-0"></span>
+          AESEMI
+        </a>
+        <a href="#/micronanospain" class="sidebar-link" data-route="/micronanospain">
+          <span class="w-2 h-2 rounded-full bg-green-400 flex-shrink-0"></span>
+          MicroNanoSpain
+        </a>
+        <a href="#/semiconecta" class="sidebar-link" data-route="/semiconecta">
+          <span class="w-2 h-2 rounded-full bg-purple-400 flex-shrink-0"></span>
+          SemiConecta
+        </a>
+      </nav>
+
+      <!-- Footer -->
+      <div class="px-4 py-3 border-t border-slate-700">
+        <div class="text-slate-500 text-xs text-center">v1.0 &middot; Datos en localStorage</div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="flex-1 overflow-y-auto" id="main-content">
+    </main>
+  </div>
+
+  <!-- Modal container -->
+  <div id="modal-container"></div>
+
+  <!-- Scripts -->
+  <script src="./js/data.js"></script>
+  <script src="./js/views.js"></script>
+  <script src="./js/app.js"></script>
+
+</body>
+</html>
