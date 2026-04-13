@@ -1,12 +1,17 @@
 // ============================================================
-// DATA.JS — Mock data, localStorage persistence & CRUD helpers
+// DATA.JS — Data models, localStorage persistence, CRUD, auth & activity log
 // ============================================================
 
 const STORAGE_KEYS = {
   people: 'crm_people',
   entities: 'crm_entities',
   tags: 'crm_tags',
+  activities: 'crm_activities',
+  forms: 'crm_forms',
+  responses: 'crm_responses',
 };
+
+const AUTH_KEY = 'crm_auth';
 
 const VERTICALS = ['AESEMI', 'MicroNanoSpain', 'SemiConecta'];
 
@@ -215,6 +220,72 @@ const MOCK_PEOPLE = [
   },
 ];
 
+// ── AUTHENTICATION ─────────────────────────────────────────────
+
+const USERS = [
+  { username: 'admin', password: 'admin', name: 'Administrador', role: 'admin' },
+  { username: 'miguel', password: '1234', name: 'Miguel Ángel', role: 'admin' },
+  { username: 'viewer', password: 'viewer', name: 'Consulta', role: 'viewer' },
+];
+
+function login(username, password) {
+  const user = USERS.find(u => u.username === username && u.password === password);
+  if (user) {
+    sessionStorage.setItem(AUTH_KEY, JSON.stringify({ username: user.username, name: user.name, role: user.role }));
+    logActivity('login', `${user.name} ha iniciado sesión`);
+    return true;
+  }
+  return false;
+}
+
+function logout() {
+  const user = getCurrentUser();
+  if (user) logActivity('logout', `${user.name} ha cerrado sesión`);
+  sessionStorage.removeItem(AUTH_KEY);
+}
+
+function getCurrentUser() {
+  const data = sessionStorage.getItem(AUTH_KEY);
+  return data ? JSON.parse(data) : null;
+}
+
+function isAuthenticated() {
+  return !!getCurrentUser();
+}
+
+// ── ACTIVITY LOG ───────────────────────────────────────────────
+
+function getActivities() {
+  const stored = localStorage.getItem(STORAGE_KEYS.activities);
+  return stored ? JSON.parse(stored) : [];
+}
+
+function logActivity(type, description) {
+  const activities = getActivities();
+  const user = getCurrentUser();
+  activities.unshift({
+    id: generateId('act'),
+    type,
+    description,
+    user: user?.name || 'Sistema',
+    timestamp: Date.now(),
+  });
+  if (activities.length > 200) activities.length = 200;
+  localStorage.setItem(STORAGE_KEYS.activities, JSON.stringify(activities));
+}
+
+function timeAgo(timestamp) {
+  const seconds = Math.floor((Date.now() - timestamp) / 1000);
+  if (seconds < 60) return 'hace un momento';
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `hace ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `hace ${hours}h`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `hace ${days}d`;
+  return new Date(timestamp).toLocaleDateString('es-ES');
+}
+
 // ── STORAGE HELPERS ────────────────────────────────────────────
 
 function loadData() {
@@ -244,6 +315,7 @@ function resetData() {
   localStorage.removeItem(STORAGE_KEYS.people);
   localStorage.removeItem(STORAGE_KEYS.entities);
   localStorage.removeItem(STORAGE_KEYS.tags);
+  localStorage.removeItem(STORAGE_KEYS.activities);
 }
 
 // ── CRUD ────────────────────────────────────────────────────────
@@ -258,14 +330,22 @@ function getPeople() { return loadData().people; }
 function savePerson(person, data) {
   const all = getPeople();
   const idx = all.findIndex(p => p.id === person.id);
-  if (idx >= 0) all[idx] = { ...all[idx], ...data };
-  else all.push({ ...data, id: generateId('p') });
+  if (idx >= 0) {
+    all[idx] = { ...all[idx], ...data };
+    logActivity('person_updated', `Persona actualizada: ${data.name || all[idx].name}`);
+  } else {
+    const newPerson = { ...data, id: generateId('p') };
+    all.push(newPerson);
+    logActivity('person_created', `Nueva persona: ${data.name}`);
+  }
   savePeople(all);
 }
 
 function deletePerson(id) {
-  const all = getPeople().filter(p => p.id !== id);
-  savePeople(all);
+  const all = getPeople();
+  const person = all.find(p => p.id === id);
+  if (person) logActivity('person_deleted', `Persona eliminada: ${person.name}`);
+  savePeople(all.filter(p => p.id !== id));
 }
 
 // Entities
@@ -274,14 +354,21 @@ function getEntities() { return loadData().entities; }
 function saveEntity(entity, data) {
   const all = getEntities();
   const idx = all.findIndex(e => e.id === entity?.id);
-  if (idx >= 0) all[idx] = { ...all[idx], ...data };
-  else all.push({ ...data, id: generateId('e') });
+  if (idx >= 0) {
+    all[idx] = { ...all[idx], ...data };
+    logActivity('entity_updated', `Entidad actualizada: ${data.name || all[idx].name}`);
+  } else {
+    all.push({ ...data, id: generateId('e') });
+    logActivity('entity_created', `Nueva entidad: ${data.name}`);
+  }
   saveEntities(all);
 }
 
 function deleteEntity(id) {
-  const all = getEntities().filter(e => e.id !== id);
-  saveEntities(all);
+  const all = getEntities();
+  const entity = all.find(e => e.id === id);
+  if (entity) logActivity('entity_deleted', `Entidad eliminada: ${entity.name}`);
+  saveEntities(all.filter(e => e.id !== id));
 }
 
 // Tags
@@ -290,14 +377,21 @@ function getTags() { return loadData().tags; }
 function saveTag(tag, data) {
   const all = getTags();
   const idx = all.findIndex(t => t.id === tag?.id);
-  if (idx >= 0) all[idx] = { ...all[idx], ...data };
-  else all.push({ ...data, id: generateId('t') });
+  if (idx >= 0) {
+    all[idx] = { ...all[idx], ...data };
+    logActivity('tag_updated', `Etiqueta actualizada: ${data.name}`);
+  } else {
+    all.push({ ...data, id: generateId('t') });
+    logActivity('tag_created', `Nueva etiqueta: ${data.name}`);
+  }
   saveTags(all);
 }
 
 function deleteTag(id) {
-  saveTags(getTags().filter(t => t.id !== id));
-  // Remove tag from all people
+  const tags = getTags();
+  const tag = tags.find(t => t.id === id);
+  if (tag) logActivity('tag_deleted', `Etiqueta eliminada: ${tag.name}`);
+  saveTags(tags.filter(t => t.id !== id));
   const people = getPeople();
   people.forEach(p => { p.tags = (p.tags || []).filter(t => t !== id); });
   savePeople(people);
@@ -313,30 +407,6 @@ function getTagById(tagId, tags) {
 }
 
 // ── CSV IMPORT ─────────────────────────────────────────────────
-
-function* parseCSV(text) {
-  const lines = [];
-  let current = '';
-  let inQuotes = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (ch === '"') {
-      if (inQuotes && text[i + 1] === '"') { current += '"'; i++; }
-      else inQuotes = !inQuotes;
-    } else if ((ch === ',' || ch === ';') && !inQuotes) {
-      lines.push(current.trim());
-      current = '';
-    } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
-      if (current.trim() || lines.length > 0) { lines.push(current.trim()); }
-      if (lines.length > 0) yield lines.splice(0);
-      current = '';
-      if (ch === '\r' && text[i + 1] === '\n') i++;
-    } else {
-      current += ch;
-    }
-  }
-  if (current.trim() || lines.length > 0) { lines.push(current.trim()); yield lines.splice(0); }
-}
 
 function* parseCSVGenerator(text) {
   const lines = [];
@@ -386,7 +456,6 @@ function importPeopleFromCSV(rows, mapping) {
 
     const email = (row[mapping.email] || '').trim();
 
-    // Find or create entity
     let entityId = '';
     if (mapping.entity !== undefined && mapping.entity >= 0) {
       const entName = (row[mapping.entity] || '').trim();
@@ -400,7 +469,6 @@ function importPeopleFromCSV(rows, mapping) {
       }
     }
 
-    // Tags
     let personTags = [];
     if (mapping.tags !== undefined && mapping.tags >= 0) {
       const tagStr = (row[mapping.tags] || '').trim();
@@ -418,13 +486,9 @@ function importPeopleFromCSV(rows, mapping) {
       }
     }
 
-    // Build verticals
     const verticals = {};
-    VERTICALS.forEach(v => {
-      verticals[v] = { active: false, role: '', groups: [] };
-    });
+    VERTICALS.forEach(v => { verticals[v] = { active: false, role: '', groups: [] }; });
 
-    // Check for duplicate by email
     const existing = email ? people.findIndex(p => p.email.toLowerCase() === email.toLowerCase()) : -1;
 
     const person = {
@@ -439,18 +503,85 @@ function importPeopleFromCSV(rows, mapping) {
       verticals: existing >= 0 ? people[existing].verticals : verticals,
     };
 
-    if (existing >= 0) {
-      people[existing] = { ...people[existing], ...person };
-    } else {
-      people.push(person);
-    }
+    if (existing >= 0) people[existing] = { ...people[existing], ...person };
+    else people.push(person);
     imported++;
   }
 
   savePeople(people);
   saveEntities(entities);
   saveTags(tags);
+  logActivity('csv_import', `Importación CSV: ${imported} persona(s)`);
   return imported;
+}
+
+// ── CSV EXPORT ─────────────────────────────────────────────────
+
+function exportPeopleCSV(peopleList) {
+  const entities = getEntities();
+  const tags = getTags();
+  const headers = ['Nombre', 'Email', 'Teléfono', 'Tipo', 'Entidad', 'Etiquetas', ...VERTICALS.map(v => `${v} (Rol)`), ...VERTICALS.map(v => `${v} (Grupos)`)];
+  const rows = peopleList.map(p => [
+    p.name,
+    p.email,
+    p.phone || '',
+    p.memberType || '',
+    getEntityName(p.entityId, entities),
+    (p.tags || []).map(tid => getTagName(tid, tags)).filter(Boolean).join('; '),
+    ...VERTICALS.map(v => p.verticals[v]?.active ? (p.verticals[v].role || '') : ''),
+    ...VERTICALS.map(v => p.verticals[v]?.active ? (p.verticals[v].groups || []).join('; ') : ''),
+  ]);
+
+  const csvContent = [headers, ...rows]
+    .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+    .join('\n');
+
+  downloadCSV(csvContent, 'personas.csv');
+}
+
+function exportEntitiesCSV(entityList) {
+  const people = getPeople();
+  const headers = ['Nombre', 'Tipo', 'Personas vinculadas'];
+  const rows = entityList.map(e => [
+    e.name,
+    e.type,
+    people.filter(p => p.entityId === e.id).map(p => p.name).join('; '),
+  ]);
+
+  const csvContent = [headers, ...rows]
+    .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+    .join('\n');
+
+  downloadCSV(csvContent, 'entidades.csv');
+}
+
+function downloadCSV(csvContent, filename) {
+  const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── GLOBAL SEARCH ──────────────────────────────────────────────
+
+function globalSearch(query) {
+  if (!query || query.length < 2) return { people: [], entities: [] };
+  const q = query.toLowerCase();
+  const people = getPeople();
+  const entities = getEntities();
+
+  return {
+    people: people.filter(p =>
+      p.name.toLowerCase().includes(q) ||
+      p.email.toLowerCase().includes(q)
+    ).slice(0, 8),
+    entities: entities.filter(e =>
+      e.name.toLowerCase().includes(q)
+    ).slice(0, 5),
+  };
 }
 
 // ── HELPERS ─────────────────────────────────────────────────────
@@ -503,6 +634,24 @@ function getMemberTypeBadgeColor(type) {
   return map[type] || 'bg-slate-100 text-slate-600';
 }
 
+function getActivityIcon(type) {
+  const map = {
+    login: '🔑',
+    logout: '🚪',
+    person_created: '👤',
+    person_updated: '✏️',
+    person_deleted: '🗑️',
+    entity_created: '🏢',
+    entity_updated: '✏️',
+    entity_deleted: '🗑️',
+    tag_created: '🏷️',
+    tag_updated: '✏️',
+    tag_deleted: '🗑️',
+    csv_import: '📥',
+  };
+  return map[type] || '📋';
+}
+
 function escapeHtml(str) {
   if (!str) return '';
   return String(str)
@@ -510,4 +659,107 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+// ── FORM BUILDER ───────────────────────────────────────────────
+
+const FORM_FIELD_TYPES = [
+  { value: 'text', label: 'Texto corto' },
+  { value: 'email', label: 'Email' },
+  { value: 'tel', label: 'Teléfono' },
+  { value: 'number', label: 'Número' },
+  { value: 'date', label: 'Fecha' },
+  { value: 'textarea', label: 'Texto largo' },
+  { value: 'select', label: 'Desplegable' },
+  { value: 'radio', label: 'Opción única' },
+  { value: 'checkbox', label: 'Casillas múltiples' },
+  { value: 'file', label: 'Archivo (nombre)' },
+];
+
+function getForms() {
+  const stored = localStorage.getItem(STORAGE_KEYS.forms);
+  return stored ? JSON.parse(stored) : [];
+}
+
+function getFormById(formId) {
+  return getForms().find(f => f.id === formId) || null;
+}
+
+function saveForm(form) {
+  const all = getForms();
+  const idx = all.findIndex(f => f.id === form.id);
+  if (idx >= 0) {
+    all[idx] = form;
+    logActivity('form_updated', `Formulario actualizado: ${form.name}`);
+  } else {
+    all.push(form);
+    logActivity('form_created', `Nuevo formulario: ${form.name}`);
+  }
+  localStorage.setItem(STORAGE_KEYS.forms, JSON.stringify(all));
+}
+
+function deleteForm(formId) {
+  const all = getForms();
+  const form = all.find(f => f.id === formId);
+  if (form) logActivity('form_deleted', `Formulario eliminado: ${form.name}`);
+  localStorage.setItem(STORAGE_KEYS.forms, JSON.stringify(all.filter(f => f.id !== formId)));
+  // Also delete responses
+  const responses = getFormResponses(formId);
+  if (responses.length > 0) {
+    const allResponses = getAllResponses().filter(r => r.formId !== formId);
+    localStorage.setItem(STORAGE_KEYS.responses, JSON.stringify(allResponses));
+  }
+}
+
+function createEmptyForm(vertical) {
+  return {
+    id: generateId('form'),
+    vertical: vertical || '',
+    name: '',
+    description: '',
+    fields: [],
+    active: true,
+    createdAt: Date.now(),
+  };
+}
+
+function createFormField() {
+  return {
+    id: generateId('fld'),
+    type: 'text',
+    label: '',
+    placeholder: '',
+    required: false,
+    options: [],
+  };
+}
+
+// Form Responses
+function getAllResponses() {
+  const stored = localStorage.getItem(STORAGE_KEYS.responses);
+  return stored ? JSON.parse(stored) : [];
+}
+
+function getFormResponses(formId) {
+  return getAllResponses().filter(r => r.formId === formId);
+}
+
+function saveFormResponse(formId, data) {
+  const all = getAllResponses();
+  const response = {
+    id: generateId('resp'),
+    formId,
+    data,
+    submittedAt: Date.now(),
+  };
+  all.push(response);
+  localStorage.setItem(STORAGE_KEYS.responses, JSON.stringify(all));
+  const form = getFormById(formId);
+  logActivity('form_response', `Nueva respuesta en: ${form?.name || formId}`);
+  return response;
+}
+
+function deleteFormResponse(responseId) {
+  const all = getAllResponses().filter(r => r.id !== responseId);
+  localStorage.setItem(STORAGE_KEYS.responses, JSON.stringify(all));
 }
